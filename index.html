@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- For later Claude sessions: this file was put together by build.py from src/, but it has been changed here since: edit-1.py in huncho-setup, wallpapers/shrine/dock, says what and why. Carry that over before you build again. The scene is the living page's own (port.py lists every line the dock changes); dock.js is the clock, weather, music, night and screen lock; meteor.js and fire.glsl are the notifications. README.md beside the sources says why each piece is the way it is. Keep these notes hidden. -->
+<!-- For later Claude sessions: this file was put together by build.py from src/, but it has been changed here since: edit-1.py and edit-2.py in huncho-setup, wallpapers/shrine/dock, say what and why. Carry that over before you build again. The scene is the living page's own (port.py lists every line the dock changes); dock.js is the clock, weather, music, night and screen lock; meteor.js and fire.glsl are the notifications. README.md beside the sources says why each piece is the way it is. Keep these notes hidden. -->
 <title>Shrine</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
@@ -905,10 +905,12 @@ const DOCK = (() => {
 
   // ---- the music. A web page can't start another app's music, but a shortcut can. Touch the tower: the page sends itself a notification without a sound, and the shortcut Shrine music, which waits for just that, plays or pauses.
   // Nobody leaves the shrine. The other way, for when notifications are off: the page opens the shortcut itself, and iOS brings the shrine back
-  const M_ = { run() { location.href = "shortcuts://x-callback-url/run-shortcut?name=" + encodeURIComponent("Shrine music") + "&x-success=" + encodeURIComponent(location.href.split("#")[0].replace(/^https/, "webapp")); },
+  const M_ = { run(what) { location.href = "shortcuts://x-callback-url/run-shortcut?name=" + encodeURIComponent("Shrine music") + "&input=text&text=" + encodeURIComponent(what) + "&x-success=" + encodeURIComponent(location.href.split("#")[0].replace(/^https/, "webapp")); },
     may: async () => { try { return "Notification" in window && "serviceWorker" in navigator && (Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission) === "granted"; } catch { return false; } },
-    async ping() { const r = await navigator.serviceWorker.ready; await r.showNotification("Music", { body: "Play or pause", tag: "music" + Date.now(), silent: true }); setTimeout(async () => { try { for (const n of await r.getNotifications()) n.close(); } catch { } }, 6000); },
-    async touch() { face.classList.add("asked"); clearTimeout(M_.t); M_.t = setTimeout(() => face.classList.remove("asked"), 2600); if (PREVIEW || TEST) return; try { if (set.by === "stay" && await M_.may()) return await M_.ping(); } catch { } M_.run(); } };
+    async ping(what) { const r = await navigator.serviceWorker.ready; await r.showNotification("Music", { body: what, tag: "music" + Date.now(), silent: true }); setTimeout(async () => { try { for (const n of await r.getNotifications()) n.close(); } catch { } }, 6000); },
+    // the first touch since the shrine was opened, or after four quiet hours, asks for one song by name. Every later one plays or pauses
+    what() { const t = performance.now(), first = !M_.last || t - M_.last > 4 * 36e5; M_.last = t; return first ? "Passionfruit" : "Play or pause"; },
+    async touch() { const what = M_.what(); face.classList.add("asked"); clearTimeout(M_.t); M_.t = setTimeout(() => face.classList.remove("asked"), 2600); if (PREVIEW || TEST) return; try { if (set.by === "stay" && await M_.may()) return await M_.ping(what); } catch { } M_.run(what); } };
   const tower = () => { if (set.music) M_.touch(); return true; };      // PREVIEW: the same page inside a private Claude page. No lock, no store, and example weather, because nothing may be fetched there
 
   // ---- shooting stars. A web page can't see notifications. But a shortcut can: it runs when one comes in, turns Reduce Motion on and off again, and this page feels the "on". Nobody else notices
