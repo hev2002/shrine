@@ -21,13 +21,17 @@
 <link rel="apple-touch-startup-image" href="black-2007x2853.png" media="(device-width: 669px) and (device-height: 951px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 <link rel="apple-touch-startup-image" href="black-2853x2007.png" media="(device-width: 669px) and (device-height: 951px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)">
 
+<script>if (navigator.standalone) document.documentElement.classList.add("app");</script>
 <style>
 @font-face { font-family: Jost; font-weight: 200; src: url(jost-200.woff2) format("woff2"); font-display: block; }
 @font-face { font-family: Jost; font-weight: 300; src: url(jost-300.woff2) format("woff2"); font-display: block; }
 :root { color-scheme: dark; --sr: env(safe-area-inset-right, 0px); --ink: 253, 237, 211; --glow: 1; --shade: 0; --cell: .56em; }
+/* How tall the page is. iOS opens the installed app one status bar short, 869 of 951 points on the open phone held upright, and paints the rest in the root's colour: a black bar at the bottom. It hands over the whole screen within a second, but only to a page that is itself as tall as the screen. So in the app html and body are 100lvh, never 100dvh. In a browser tab 100lvh reaches under the toolbars, there it stays 100dvh. --tall: see whole() */
+:root { --full: 100vh; } @supports (height: 100dvh) { :root { --full: 100dvh; } }
+@media (display-mode: standalone), (display-mode: fullscreen) { :root { --full: max(100lvh, var(--tall, 0px)); } } :root.app { --full: max(100lvh, var(--tall, 0px)); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100vh; height: 100dvh; background: #070504; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; }
-#w { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; outline: none; }
+html, body { margin: 0; height: var(--full); background: #070504; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; }
+#w { position: fixed; left: 0; top: 0; width: 100vw; height: var(--full); display: block; touch-action: none; outline: none; }
 #t, #face, #hint, #say, .far { pointer-events: none; color: rgb(var(--ink)); transition: color 3s linear, opacity 3s linear; }
 #t { position: fixed; inset: 0; font: 200 100px/1 Jost, Futura, "Avenir Next", system-ui, sans-serif; opacity: calc(.95 * var(--glow)); }
 #hh, #mm { position: absolute; height: 1em; margin-top: -.5em; white-space: nowrap; }
@@ -40,7 +44,7 @@ html, body { margin: 0; height: 100vh; height: 100dvh; background: #070504; over
 #note { width: 100%; height: auto; opacity: 0; transition: opacity 1.2s; fill: currentColor; } .music #note { opacity: .66; } .music.asked #note { opacity: 1; transition-duration: .15s; }
 #hint, #say { position: fixed; left: 24px; right: max(24px, var(--sr)); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); text-align: center; font: 300 16px/1.35 Jost, Futura, system-ui, sans-serif; opacity: 0; text-shadow: 0 0 10px #070504, 0 0 3px #070504; transition: opacity .9s; } #hint { left: max(24px, var(--sr)); } #say { left: max(24px, var(--sr)); bottom: calc(env(safe-area-inset-bottom, 0px) + 50px); }
 #hint.on { opacity: calc(.86 * var(--glow)); } #say.on { opacity: .95; }
-#sheet { position: fixed; inset: 0; display: flex; flex-flow: column; align-items: center; justify-content: flex-end; opacity: 0; pointer-events: none; transition: opacity .6s ease; background: linear-gradient(#070504a8, #070504e6 30%, #070504); } #sheet.on { opacity: 1; pointer-events: auto; }
+#sheet { position: fixed; inset: 0 0 auto; height: var(--full); padding-bottom: calc(var(--full) - 100dvh); display: flex; flex-flow: column; align-items: center; justify-content: flex-end; opacity: 0; pointer-events: none; transition: opacity .6s ease; background: linear-gradient(#070504a8, #070504e6 30%, #070504); } #sheet.on { opacity: 1; pointer-events: auto; }
 #sheet div { display: grid; } #sheet div[role] { grid-template-columns: repeat(3, auto); column-gap: 6px; padding: 6px 0 calc(env(safe-area-inset-bottom, 0px) + 16px); } #sheet div[role] small { grid-column: 1 / -1; padding: 6px 12px 4px; } #sheet div[role] button { min-height: 44px; gap: 12px; font-size: 17px; }
 @media (max-height: 640px) { #sheet { flex-flow: row; align-items: end; justify-content: center; gap: 26px; } #sheet div { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); } #sheet div[role] { grid-template-columns: repeat(2, auto); } }
 #sheet button { appearance: none; border: 0; background: none; color: #F3E3CB; display: grid; grid-template-columns: 14px 1fr; gap: 18px; align-items: center; min-height: 46px; padding: 0 12px; font: 300 19px/1.2 Jost, Futura, system-ui, sans-serif; text-align: left; }
@@ -876,6 +880,13 @@ const DOCK = (() => {
   // ---- nothing stands still for long: once a minute, together with the clock, everything moves by a hair, and is back after hours
   const shift = () => { const n = TEST ? +(Q.get("minute") || 0) : Math.floor(Date.now() / 6e4), r = v => Math.round(v * 3) / 3; return [r(7 * Math.sin(n * TAU / 47)), r(6 * Math.sin(n * TAU / 31))]; };
 
+  // ---- the whole screen. The style sheet does it (--full in shell.html): a page as tall as the screen gets all of it from iOS. Two things for the day that is not enough. Where 100lvh comes short too, the phone's own measure counts.
+  // And a strip that iOS still keeps to itself it paints in the root's colour: that is then the colour of the ground at its edge, not black
+  const app = () => !PREVIEW && !!(navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches), root = document.documentElement;
+  const whole = () => { if (!app()) return; const same = (a, b) => Math.abs(a - b) < 2, side = same(innerWidth, screen.width) ? screen.height : same(innerWidth, screen.height) ? screen.width : 0, miss = side - innerHeight; root.style.setProperty("--tall", miss > -2 && miss < 130 ? side + "px" : "0px"); };
+  const strip = () => { if (!app() || dark || document.hidden || !box || !V.px) return; const miss = box.height - innerHeight; if (miss < 2) { root.style.backgroundColor = ""; return; } frame.byHand = true; try { frame(performance.now()); } finally { frame.byHand = false; }
+    const q = new Uint8Array(4 * V.w), c = [0, 0, 0]; let n = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, Math.round(miss * V.h / box.height), V.w, 1, gl.RGBA, gl.UNSIGNED_BYTE, q); for (let x = 0; x < V.w; x += 4) if (Math.abs(x - V.x) > V.w / 5) { n++; for (let i = 0; i < 3; i++) c[i] += q[4 * x + i]; } root.style.backgroundColor = "rgb(" + c.map(v => Math.round(v / n)) + ")"; };
+
   // ---- where the tower's foot belongs, from the top of the page, when the phone is open and upright: on the hinge. 0: anywhere
   const fold = (W, H) => { const s = window.viewport?.segments; if (s && s.length === 2 && s[0].bottom <= s[1].top + 1) return s[0].bottom / H; return W > 600 && H > 800 && H > W ? .5 : 0; };
 
@@ -934,7 +945,7 @@ const DOCK = (() => {
 
   // ---- the screen stays on. iOS wants one touch after each start, then it holds, also after a look at another app
   const LOCK = { s: null, no: 0, async get(hand) { if (!navigator.wakeLock || document.hidden || this.s && !this.s.released || this.busy) return; this.busy = true; try { this.s = await navigator.wakeLock.request("screen"); this.no = 0; this.s.addEventListener("release", () => setTimeout(() => this.get(), 400)); } catch { if (hand) this.no = 1; } this.busy = false; hint(); } };
-  const hint = () => { const on = LOCK.s && !LOCK.s.released, app = navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches, apple = "standalone" in navigator, s = PREVIEW ? "" : TEST ? Q.get("hint") || "" : apple && !app ? "Share, then Add to Home Screen" : !navigator.wakeLock || on ? "" : LOCK.no ? "The phone won't stay on right now. Is Low Power Mode on?" : "Touch once and it stays on"; $("hint").textContent = s || $("hint").textContent; $("hint").classList.toggle("on", !!s); };
+  const hint = () => { const on = LOCK.s && !LOCK.s.released, apple = "standalone" in navigator, s = PREVIEW ? "" : TEST ? Q.get("hint") || "" : apple && !app() ? "Share, then Add to Home Screen" : !navigator.wakeLock || on ? "" : LOCK.no ? "The phone won't stay on right now. Is Low Power Mode on?" : "Touch once and it stays on"; $("hint").textContent = s || $("hint").textContent; $("hint").classList.toggle("on", !!s); };
 
   // ---- hold a finger still: a few switches
   const ROWS = [["music", "Music on the tower"], ["by", "Music without leaving the shrine"], ["stars", "Shooting stars"], ["night", "Dim from 10 PM to 7 AM"], ["here", "The sky exactly where I am"]], sheet = $("sheet");
@@ -949,11 +960,11 @@ const DOCK = (() => {
   // ---- everything on the phone, so it runs without a connection: the pictures one after the other, when nobody waits
   async function store() { if (PREVIEW || !("serviceWorker" in navigator) || !isSecureContext) return; try { await navigator.serviceWorker.register("sw.js"); await navigator.serviceWorker.ready; navigator.storage?.persist?.(); const c = await caches.open("shrine-" + SHRINE.dir); for (const f of SHRINE.files) { const u = SHRINE.dir + "/" + f + ".js"; if (!(await c.match(u))) { await c.add(u); await new Promise(r => setTimeout(r, 300)); } } keep("shrine.saved", SHRINE.dir); } catch { setTimeout(store, 6e5); } }
 
-  function start() { fill(); open(false); if (!V.w) { V.w = innerWidth; V.h = innerHeight; } document.fonts?.load("200 100px Jost", "0123456789").then(() => { measure(); laid(); }); measure(); wear(); laid(cv.getBoundingClientRect()); tell(); hint(); document.body.classList.add("up"); if (TEST) return;
+  function start() { fill(); open(false); if (!V.w) { V.w = innerWidth; V.h = innerHeight; } document.fonts?.load("200 100px Jost", "0123456789").then(() => { measure(); laid(); }); measure(); wear(); whole(); laid(cv.getBoundingClientRect()); tell(); hint(); document.body.classList.add("up"); if (TEST) return;
     addEventListener("pointerdown", () => { touched = performance.now(); tell(); }, true); for (const e of ["pointerup", "click", "touchend"]) addEventListener(e, () => LOCK.get(true), true);
-    const beat = () => { tell(); setTimeout(beat, 1000 - Date.now() % 1000 + 5); }; beat(); setTimeout(ask, 1200); setInterval(ask, 6e4); setInterval(() => { LOCK.get(); hint(); laid(cv.getBoundingClientRect()); }, 20000); LOCK.get();
-    let z = zone(); setInterval(() => { if (z !== zone()) { z = zone(); place = where(); mAt = -1e18; ask(true); } }, 3e4); addEventListener("online", () => ask(true)); document.addEventListener("visibilitychange", () => { if (!document.hidden) { LOCK.get(); tell(); ask(); wear(); } });
-    for (const t of [window, window.visualViewport]) t?.addEventListener("resize", () => { for (const ms of [0, 120, 500]) setTimeout(() => laid(cv.getBoundingClientRect()), ms); }); setTimeout(store, 9000); }
+    const beat = () => { tell(); setTimeout(beat, 1000 - Date.now() % 1000 + 5); }; beat(); setTimeout(ask, 1200); setInterval(ask, 6e4); setInterval(() => { LOCK.get(); hint(); whole(); laid(cv.getBoundingClientRect()); strip(); }, 20000); setTimeout(strip, 5000); LOCK.get();
+    let z = zone(); setInterval(() => { if (z !== zone()) { z = zone(); place = where(); mAt = -1e18; ask(true); } }, 3e4); addEventListener("online", () => ask(true)); document.addEventListener("visibilitychange", () => { if (!document.hidden) { LOCK.get(); whole(); tell(); ask(); wear(); } });
+    for (const t of [window, window.visualViewport]) t?.addEventListener("resize", () => { for (const ms of [0, 120, 500]) setTimeout(() => { whole(); laid(cv.getBoundingClientRect()); }, ms); }); setTimeout(store, 9000); }
   return { set, night, light, pace, sharp, shift, laid, place: where, tower, down, up, say, lost, again, start, ask, tell, scene, fold, clock, other, music: M_, lock: LOCK, wear(x) { w = { at: Date.now(), zone: zone(), ...x }; wear(); tell(); } };
 })();
 
