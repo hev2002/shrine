@@ -42,6 +42,8 @@ html, body { margin: 0; height: var(--full); background: #070504; overflow: hidd
 .far { position: fixed; display: grid; gap: .3em; white-space: nowrap; font: 300 16px/1.2 Jost, Futura, "Avenir Next", system-ui, sans-serif; opacity: 0; text-shadow: 0 0 9px rgba(20, 11, 7, calc(var(--shade) * 1.9)), 0 0 3px rgba(20, 11, 7, calc(var(--shade) * 1.6)), 0 0 22px rgba(20, 11, 7, calc(var(--shade) * 1.6)); transition: opacity 1.4s ease, color 3s linear; }
 .far.on { opacity: calc(.94 * var(--glow)); transition-duration: .5s, 3s; } #west { justify-items: end; } .far em { font-style: normal; opacity: .84; } .far::before { content: ""; position: absolute; z-index: -1; inset: -1em -1.6em; background: radial-gradient(closest-side, rgba(20, 11, 7, calc(var(--shade) * 1.05)), rgba(20, 11, 7, calc(var(--shade) * .62)) 55%, transparent); }
 #note { width: 100%; height: auto; opacity: 0; transition: opacity 1.2s; fill: currentColor; } .music #note { opacity: .66; } .music.asked #note { opacity: 1; transition-duration: .15s; }
+/* one button, never two signs side by side: the triangle while a touch would play, the two stones while it would pause. See M_.sign() */
+#note path { transition: opacity .45s ease; } #note .hold, .plays #note .go { opacity: 0; } .plays #note .hold { opacity: 1; }
 #hint, #say { position: fixed; left: 24px; right: max(24px, var(--sr)); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); text-align: center; font: 300 16px/1.35 Jost, Futura, system-ui, sans-serif; opacity: 0; text-shadow: 0 0 10px #070504, 0 0 3px #070504; transition: opacity .9s; } #hint { left: max(24px, var(--sr)); } #say { left: max(24px, var(--sr)); bottom: calc(env(safe-area-inset-bottom, 0px) + 50px); }
 #hint.on { opacity: calc(.86 * var(--glow)); } #say.on { opacity: .95; }
 #sheet { position: fixed; inset: 0 0 auto; height: var(--full); padding-bottom: calc(var(--full) - 100dvh); display: flex; flex-flow: column; align-items: center; justify-content: flex-end; opacity: 0; pointer-events: none; transition: opacity .6s ease; background: linear-gradient(#070504a8, #070504e6 30%, #070504); } #sheet.on { opacity: 1; pointer-events: auto; }
@@ -57,7 +59,7 @@ html, body { margin: 0; height: var(--full); background: #070504; overflow: hidd
 <canvas id="w" role="img" aria-label="A black tower at the end of a plain, under the sun, moon and weather of this moment"></canvas>
 <div id="t" role="timer"><span id="hh"></span><span id="mm"></span></div>
 <div id="west" class="far" aria-live="polite"></div><div id="east" class="far" aria-live="polite"></div>
-<div id="face"><svg id="note" viewBox="0 0 34 24" aria-hidden="true"><path d="M2.2 5c0-.8.8-1.3 1.5-.9l10.4 7.1c.6.4.6 1.2 0 1.6L3.7 19.9c-.7.4-1.5-.1-1.5-.9z"/><path d="M20.7 4.2l3.3-.2v16.1h-3.5z"/><path d="M28.3 4.1l3.4-.2.1 16.2h-3.5z"/></svg></div>
+<div id="face"><svg id="note" viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7.4 4.4c0-.7.7-1.1 1.3-.8l10.6 7.5c.5.4.5 1.2 0 1.6L8.7 20.3c-.6.4-1.3 0-1.3-.8z"/><path class="hold" d="M6.6 4.2 10 3.9v16.2H6.4z"/><path class="hold" d="M14 4.1l3.5-.2.1 16.2H14z"/></svg></div>
 <div id="say" aria-live="polite"></div>
 <div id="hint"></div>
 <div id="sheet" inert><div></div></div>
@@ -903,7 +905,7 @@ const DOCK = (() => {
 
   // ---- the time
   const digits = (e, s) => { const old = [...e.children]; if (e.dataset.t === s) return; e.dataset.t = s; while (e.children.length < 2) e.append(document.createElement("i")); [...s.padStart(2, " ")].forEach((c, i) => { const q = e.children[i], v = c.trim(); if (q.dataset.c === v) return; q.dataset.c = v; const n = document.createElement("b"); n.textContent = v; [...q.children].forEach(x => { x.className = "gone"; setTimeout(() => x.remove(), 1100); }); q.append(n); if (old.length) { n.className = "new"; requestAnimationFrame(() => requestAnimationFrame(() => (n.className = ""))); } }); };
-  function tell() { const t = new Date(clockNow()), k = night(); digits(hh, String(t.getHours() % 12 || 12)); digits(mm, String(t.getMinutes()).padStart(2, "0")); $("t").setAttribute("aria-label", hm(t)); if (seenTo) cities();
+  function tell() { const t = new Date(clockNow()), k = night(); digits(hh, String(t.getHours() % 12 || 12)); digits(mm, String(t.getMinutes()).padStart(2, "0")); $("t").setAttribute("aria-label", hm(t)); if (seenTo) cities(); M_.sign();
     // bone by day, ember at night, and only as bright as a bedside allows
     const a = awake(), e = k * (1 - .5 * a), ink = [0, 1, 2].map(i => Math.round(mix([253, 237, 211][i], [232, 135, 95][i], e))).join(); document.documentElement.style.setProperty("--ink", ink); document.documentElement.style.setProperty("--glow", mix(1, mix(.46, .8, a), k).toFixed(3));
     // by day the words stand in front of a bright sky: a soft shade behind them, as on the wallpapers
@@ -936,8 +938,12 @@ const DOCK = (() => {
     // the first touch since the shrine was opened, or after four quiet hours, asks for one song by name. Every later one plays or pauses.
     // The way through Shortcuts may start the page anew when it comes back, and that is no new opening: a start within a minute of the last touch counts on
     last: (k => performance.timeOrigin - k < 6e4 ? k : 0)(read("shrine.touch", 0)),
-    what() { const t = Date.now(), first = Math.abs(t - M_.last) > 4 * 36e5; M_.last = t; keep("shrine.touch", t); return first ? "Passionfruit" : "Play or pause"; },
-    async touch() { const what = M_.what(); face.classList.add("asked"); clearTimeout(M_.t); M_.t = setTimeout(() => face.classList.remove("asked"), 2600); if (PREVIEW || TEST) return; try { if (set.by === "stay" && await M_.may()) return await M_.ping(what); } catch { } M_.run(what); } };
+    what() { const t = Date.now(), first = M_.quiet(); M_.on = first || !M_.on; M_.last = t; keep("shrine.touch", t); keep("shrine.plays", M_.on); return first ? "Passionfruit" : "Play or pause"; },
+    quiet: () => Math.abs(Date.now() - M_.last) > 4 * 36e5,
+    // one sign, and it says what the next touch does: the triangle plays, the two stones pause. A web page can't hear what plays, so it goes by its own touches. Music that was stopped somewhere else leaves it one touch behind, until the song starts anew
+    on: false, sign() { face.classList.toggle("plays", M_.on && !M_.quiet()); },
+    async touch() { const what = M_.what(); M_.sign(); face.classList.add("asked"); clearTimeout(M_.t); M_.t = setTimeout(() => face.classList.remove("asked"), 2600); if (PREVIEW || TEST) return; try { if (set.by === "stay" && await M_.may()) return await M_.ping(what); } catch { } M_.run(what); } };
+  M_.on = M_.last > 0 && read("shrine.plays", false) === true;
   const tower = () => { if (set.music) M_.touch(); return true; };      // PREVIEW: the same page inside a private Claude page. No lock, no store, and example weather, because nothing may be fetched there
 
   // ---- shooting stars. A web page can't see notifications. But a shortcut can: it runs when one comes in, turns Reduce Motion on and off again, and this page feels the "on". Nobody else notices
